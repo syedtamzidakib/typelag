@@ -22,15 +22,8 @@
   <header class="top fades">
     <h1 class="logo"><i></i><i></i>Type<span>Lag</span></h1>
     <p id="best" class="best"></p>
-    <button type="button" id="show-keyboard" class="show-keyboard">Keyboard</button>
-    <label class="theme">Theme
-      <select id="theme">
-        <option value="lagoon">Lagoon</option>
-        <option value="paper">Paper</option>
-        <option value="ember">Ember</option>
-        <option value="contrast">High contrast</option>
-      </select>
-    </label>
+    <button type="button" id="open-progress">Progress</button>
+    <button type="button" id="open-settings">Settings</button>
   </header>
 
   <main>
@@ -38,7 +31,17 @@
       <div class="group" role="group" aria-label="What to type">
         <button type="button" data-mode="words">words</button>
         <button type="button" data-mode="quotes">quotes</button>
+        <button type="button" data-mode="code">code</button>
+        <button type="button" data-mode="own">my text</button>
         <button type="button" data-mode="practice">practice</button>
+      </div>
+      <div class="group" id="extras" role="group" aria-label="Make the words harder">
+        <button type="button" data-extra="punctuation">punctuation</button>
+        <button type="button" data-extra="numbers">numbers</button>
+      </div>
+      <div class="group" id="languages" role="group" aria-label="Code language">
+        <button type="button" data-language="c">C</button>
+        <button type="button" data-language="python">Python</button>
       </div>
       <div class="group" id="times" role="group" aria-label="Test length in seconds">
         <button type="button" data-time="15">15</button>
@@ -61,7 +64,6 @@
         <input id="box" type="text" aria-label="Type the words shown here"
                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
       </div>
-      <div id="keyboard" class="keyboard live" aria-hidden="true"></div>
       <p id="hint" class="hint fades"></p>
       <button type="button" id="restart" class="restart">Restart <kbd>Tab</kbd></button>
     </section>
@@ -91,19 +93,78 @@
         </figure>
       </div>
       <div class="result-bottom">
-        <div id="missed-keyboard" class="keyboard" aria-hidden="true"></div>
-        <div>
-          <p id="missed" class="missed"></p>
-          <div class="actions">
-            <button type="button" id="again" class="main-button">Try again <kbd>Esc</kbd></button>
-            <button type="button" id="practise">Practise these keys</button>
-          </div>
+        <p id="missed" class="missed"></p>
+        <div class="actions">
+          <button type="button" id="again" class="main-button">Try again <kbd>Esc</kbd></button>
+          <button type="button" id="practise">Practise these keys</button>
+          <button type="button" id="picture">Save picture</button>
         </div>
+      </div>
+    </section>
+
+    <section id="progress" hidden>
+      <div class="progress-top">
+        <h2 id="progress-title" tabindex="-1">Your progress</h2>
+        <label id="filter-label">Show <select id="filter"></select></label>
+      </div>
+      <p id="progress-empty">No tests yet. Finish a test and it will show up here.</p>
+      <div id="progress-full">
+        <dl class="tiles">
+          <div><dt>Days in a row</dt><dd id="streak"></dd></div>
+          <div><dt>Tests</dt><dd id="test-count"></dd></div>
+          <div><dt>Best WPM</dt><dd id="top-wpm"></dd></div>
+          <div><dt>Last 10 tests, average WPM</dt><dd id="recent-wpm"></dd></div>
+        </dl>
+        <h3>Average WPM each day</h3>
+        <div id="days-graph" class="graph"></div>
+        <p id="days-note"></p>
+        <h3>Latest tests</h3>
+        <div class="table-holder">
+          <table>
+            <thead><tr><th>Day</th><th>Test</th><th>WPM</th><th>Accuracy</th></tr></thead>
+            <tbody id="latest"></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" id="back" class="main-button">Back to typing <kbd>Esc</kbd></button>
+        <button type="button" id="clear-history">Delete my history</button>
       </div>
     </section>
   </main>
 
+  <dialog id="settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Settings</h2>
+    <label class="setting">Theme
+      <select id="theme">
+        <option value="lagoon">Lagoon</option>
+        <option value="paper">Paper</option>
+        <option value="ember">Ember</option>
+        <option value="contrast">High contrast</option>
+      </select>
+    </label>
+    <label class="setting"><span>Key sounds<small>A soft click for each key</small></span>
+      <input type="checkbox" id="sound"></label>
+    <label class="setting"><span>Race your best<small>A pale block moves at your best speed</small></span>
+      <input type="checkbox" id="race"></label>
+    <form method="dialog"><button class="main-button">Done</button></form>
+  </dialog>
+
+  <dialog id="own" aria-labelledby="own-title">
+    <h2 id="own-title">Type your own text</h2>
+    <label for="own-text">Paste or write it here, up to 5,000 letters. It stays in this browser.</label>
+    <textarea id="own-text" rows="8" maxlength="5000"></textarea>
+    <p id="own-note" role="status"></p>
+    <div class="actions">
+      <button type="button" id="use-own" class="main-button">Use this text</button>
+      <button type="button" id="cancel-own">Cancel</button>
+    </div>
+  </dialog>
+
   <script src="js/words.js"></script>
+  <script src="js/tools.js"></script>
+  <script src="js/progress.js"></script>
+  <script src="js/extras.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

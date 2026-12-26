@@ -1,15 +1,14 @@
 // TypeLag: the typing test.
-// The parts: 1 page pieces, 2 saving, 3 making a test, 4 drawing words,
-// 5 typing, 6 the clock, 7 results, 8 the graph, 9 the keyboard picture,
-// 10 buttons and keys.
+// The parts: 1 page pieces, 2 choices and scores, 3 making a test, 4 drawing words,
+// 5 typing, 6 the clock, 7 results, 8 buttons and keys.
+// Helpers live in tools.js, progress.js and extras.js.
 "use strict";
 
 // ---------- 1. Page pieces and settings ----------
-const $ = (id) => document.getElementById(id);
 const box = $("box");
 const lines = $("lines");
 
-const MODES = ["words", "quotes", "practice"];
+const MODES = ["words", "quotes", "code", "own", "practice"];
 const TIMES = [15, 30, 60];
 const MAX_EXTRA = 8;      // most extra letters shown after a word
 const KEYS_TO_PRACTISE = 5;
@@ -19,45 +18,34 @@ let ticker = null;        // the clock
 let lastResult = null;    // kept so the graph can be redrawn on resize
 let finishedAt = -Infinity;
 
-// ---------- 2. Saving in this browser ----------
-function load(name, fallback) {
-  try {
-    const value = JSON.parse(localStorage.getItem("typelag." + name));
-    return value ?? fallback;
-  } catch (error) {
-    return fallback;      // storage blocked, or the saved text is broken
-  }
-}
-function save(name, value) {
-  try {
-    localStorage.setItem("typelag." + name, JSON.stringify(value));
-  } catch (error) { /* storage blocked: the test still works */ }
-}
-// Only accept a plain { name: number } object.
-function loadNumbers(name) {
-  const clean = {};
-  const saved = load(name, {});
-  if (saved && typeof saved === "object") {
-    for (const [key, value] of Object.entries(saved)) {
-      if (Number.isFinite(value) && value > 0) clean[key] = value;
-    }
-  }
-  return clean;
-}
-
-const options = { mode: "words", time: 30 };
+// ---------- 2. Your choices and saved scores ----------
+const options = { mode: "words", time: 30, punctuation: false, numbers: false, language: "c" };
 {
   const saved = load("options", {});
   if (MODES.includes(saved.mode)) options.mode = saved.mode;
   if (TIMES.includes(saved.time)) options.time = saved.time;
+  if (Object.hasOwn(CODE, saved.language)) options.language = saved.language;
+  options.punctuation = saved.punctuation === true;
+  options.numbers = saved.numbers === true;
 }
 const best = loadNumbers("best");       // like { "words-30": 52 }
 let missedEver = loadNumbers("missed"); // like { r: 4, p: 2 }
 let practiceKeys = topKeys(missedEver);
 if (options.mode === "practice" && !practiceKeys.length) options.mode = "words";
+let ownText = cleanText(load("own-text", ""));
+if (options.mode === "own" && !ownText) options.mode = "words";
+let soundOn = load("sound", false) === true;
+let raceOn = load("race", true) !== false;
 
-function bestName() {
-  return options.mode === "quotes" ? "quotes" : "words-" + options.time;
+function hasBest() {
+  return options.mode !== "practice" && options.mode !== "own";
+}
+// A name for this kind of test, like "words-30-numbers" or "code-python".
+function typeName() {
+  if (options.mode === "code") return "code-" + options.language;
+  if (options.mode === "practice") return "practice-" + options.time;
+  if (options.mode !== "words") return options.mode;
+  return "words-" + options.time + (options.punctuation ? "-punctuation" : "") + (options.numbers ? "-numbers" : "");
 }
 
 // ---------- 3. Making a test ----------
@@ -73,8 +61,10 @@ function pick(list, notThis) {
   while (choice === notThis && list.length > 1);
   return choice;
 }
-function makeWords(count, previous) {
+// lastShown is the word before these ones. It tells us if a sentence just ended.
+function makeWords(count, lastShown = ".") {
   const made = [];
+  let previous = "";
   for (let i = 0; i < count; i++) {
     let list = WORDS;
     if (options.mode === "practice") {
@@ -82,17 +72,73 @@ function makeWords(count, previous) {
       list = WORDS.filter((word) => word.includes(key));
     }
     previous = pick(list, previous);
-    made.push(previous);
+    let word = previous;
+    if (options.mode === "words") {
+      if (options.numbers && Math.random() < 0.15) word = String(Math.floor(Math.random() * 10 ** pick([1, 2, 3, 4])));
+      if (options.punctuation) word = addPunctuation(word, lastShown);
+    }
+    lastShown = word;
+    made.push(word);
   }
   return made;
+}
+function addPunctuation(word, before) {
+  const newSentence = /[.?!]$/.test(before);
+  if (newSentence) word = word[0].toUpperCase() + word.slice(1);
+  const chance = Math.random();
+  if (chance < 0.10) return word + ",";
+  if (newSentence) return word;         // no sentences of one word
+  if (chance < 0.19) return word + ".";
+  if (chance < 0.22) return word + "?";
+  if (chance < 0.24) return word + "!";
+  if (chance < 0.27) return '"' + word + '"';
+  if (chance < 0.29) return word + ";";
+  return word;
+}
+// Keep only letters this test can handle, on one line.
+function cleanText(text) {
+  return plainMarks(String(text).normalize("NFC"))
+    .replace(/[^\x20-\x7E\u00C0-\u024F]+/g, " ")
+    .replace(/ +/g, " ").trim().slice(0, 5000).trim();
+}
+// Phones and documents use curly quotes and long dashes. Change them to plain ones.
+function plainMarks(text) {
+  return text
+    .replace(/[\u2018\u2019]/g, "'")
+    .replace(/[\u201C\u201D]/g, '"')
+    .replace(/\u2014/g, "--")
+    .replace(/\u2013/g, "-")
+    .replace(/\u2026/g, "...")
+    .replace(/\u00A0/g, " ");
+}
+// Split code into words, and remember where lines end and how far they are indented.
+function readCode(text) {
+  const words = [], lineEnds = new Set(), indents = {};
+  for (const line of text.split("\n")) {
+    indents[words.length] = line.length - line.trimStart().length;
+    words.push(...line.trim().split(/ +/));
+    lineEnds.add(words.length - 1);
+  }
+  return { words, lineEnds, indents };
 }
 
 function newTest() {
   clearInterval(ticker);
   const quote = options.mode === "quotes" ? pick(QUOTES, test && test.quote) : null;
+  const code = options.mode === "code" ? pick(CODE[options.language], test && test.code) : null;
+  const lineInfo = code ? readCode(code) : { lineEnds: new Set(), indents: {} };
+  let words;
+  if (code) words = lineInfo.words;
+  else if (quote) words = quote.text.split(" ");
+  else if (options.mode === "own") words = ownText.split(" ");
+  else words = makeWords(100);
   test = {
     quote,
-    words: quote ? quote.text.split(" ") : makeWords(100),
+    code,
+    words,
+    lineInfo,
+    fixed: !["words", "practice"].includes(options.mode), // ends at its last word, not by time
+    raceSpeed: raceOn && hasBest() ? best[typeName()] ?? 0 : 0,
     typed: [""],          // what the person typed, word by word
     at: 0,                // which word they are on
     startedAt: null,
@@ -103,19 +149,28 @@ function newTest() {
     wrongBySecond: {},
   };
   lines.replaceChildren();
+  lines.style.transition = "none";      // jump back to the top at once
   test.wordElements = [];
   addWordElements(test.words);
+  $("words").classList.toggle("code", Boolean(code));
+  test.race = addCaret("race");
+  test.race.hidden = !test.raceSpeed;
   test.trail = addCaret("caret trail");
   test.caret = addCaret("caret");
 
   document.body.classList.remove("typing");
-  $("results").hidden = true;
-  $("test").hidden = false;
+  showPart("test");
   box.value = " ";
   showOptions();
   showCounter(0);
   showHint();
   moveCaret();
+  if (test.raceSpeed) moveRace(0);
+  lines.offsetHeight;                   // makes the browser apply the jump now
+  lines.style.transition = "";
+}
+function showPart(name) {
+  for (const part of ["test", "results", "progress"]) $(part).hidden = part !== name;
 }
 
 // ---------- 4. Drawing words ----------
@@ -123,8 +178,13 @@ function addWordElements(words) {
   for (const word of words) {
     const element = document.createElement("span");
     element.className = "word";
-    test.wordElements.push(element);
+    const index = test.wordElements.push(element) - 1;
     lines.append(element, " ");
+    if (test.lineInfo.indents[index]) element.style.marginLeft = test.lineInfo.indents[index] * 0.6 + "em";
+    if (test.lineInfo.lineEnds.has(index)) {
+      element.classList.add("line-end");
+      lines.append(document.createElement("br"));
+    }
     drawWord(test.wordElements.length - 1);
   }
 }
@@ -159,8 +219,23 @@ function moveCaret() {
   test.caret.style.transform = `translate(${x}px, ${y}px)`;
   test.trail.style.transform = `translate(${x}px, ${y}px)`;
   // Keep the line being typed in the middle row.
-  const row = $("words").clientHeight / 3;
-  lines.style.transform = `translateY(${-Math.max(0, y - row)}px)`;
+  const view = $("words").clientHeight;
+  const row = view / Number(getComputedStyle($("words")).getPropertyValue("--rows"));
+  const furthest = Math.max(0, lines.offsetHeight - view);
+  lines.style.transform = `translateY(${-Math.min(furthest, Math.max(0, y - row))}px)`;
+}
+// Move the pale block to where your best speed would be by now.
+function moveRace(passed) {
+  let letters = Math.floor(test.raceSpeed * 5 * passed / 60);
+  let index = 0;
+  while (index < test.words.length - 1 && letters > test.words[index].length) {
+    letters -= test.words[index].length + 1;
+    index++;
+  }
+  const word = test.wordElements[index];
+  const letter = word.children[Math.min(letters, test.words[index].length - 1)];
+  test.race.style.width = letter.offsetWidth + "px";
+  test.race.style.transform = `translate(${letter.offsetLeft}px, ${word.offsetTop}px)`;
 }
 
 // ---------- 5. Typing ----------
@@ -170,10 +245,7 @@ function onType() {
   if (!test || $("test").hidden) return;
   if (timeIsUp()) { finish(); return; }
 
-  let value = box.value
-    .replace(/[\u2018\u2019]/g, "'")    // phones may type curly quote marks
-    .replace(/[\u201C\u201D]/g, '"')
-    .replace(/\u00A0/g, " ");
+  let value = plainMarks(box.value);
 
   if (value === "" && test.typed[test.at] === "") {
     goBackOneWord();
@@ -193,7 +265,7 @@ function onType() {
   if (box.value !== shouldBe) box.value = shouldBe;
   drawWord(test.at);
   moveCaret();
-  if (test.quote) showCounter();
+  if (test.fixed) showCounter();
 }
 
 function typeLetter(key) {
@@ -203,9 +275,8 @@ function typeLetter(key) {
   if (test.startedAt === null) start();
   test.typed[test.at] += key;
   countKey(key === word[place], word[place]);
-  lightKey(key, key === word[place]);
-  // A quote ends with the last letter of its last word.
-  if (test.quote && test.at === test.words.length - 1 && place + 1 >= word.length) finish();
+  // A quote, code or your own text ends with the last letter of its last word.
+  if (test.fixed && test.at === test.words.length - 1 && place + 1 >= word.length) finish();
 }
 function nextWord() {
   const typed = test.typed[test.at];
@@ -213,12 +284,11 @@ function nextWord() {
   if (typed === "") return;             // ignore a space before any letter
   // Space is the right key once the whole word is there, even if a letter in it is wrong.
   countKey(typed.length >= word.length, word[typed.length]);
-  lightKey(" ", typed.length >= word.length);
   if (test.at === test.words.length - 1) { finish(); return; }
   test.at++;
   test.typed[test.at] = "";
   drawWord(test.at - 1);
-  if (!test.quote && test.words.length - test.at < 50) {
+  if (!test.fixed && test.words.length - test.at < 50) {
     const more = makeWords(50, test.words[test.words.length - 1]);
     test.words.push(...more);
     addWordElements(more);
@@ -231,6 +301,7 @@ function goBackOneWord() {
   drawWord(test.at + 1);
 }
 function countKey(isRight, expected) {
+  if (soundOn) playKey(isRight);
   if (isRight) { test.rightKeys++; return; }
   test.wrongKeys++;
   const second = Math.floor((performance.now() - test.startedAt) / 1000) + 1;
@@ -258,7 +329,7 @@ function secondsPassed() {
   return (performance.now() - test.startedAt) / 1000;
 }
 function timeIsUp() {
-  return !test.quote && test.startedAt !== null && secondsPassed() >= options.time;
+  return !test.fixed && test.startedAt !== null && secondsPassed() >= options.time;
 }
 function start() {
   test.startedAt = performance.now();
@@ -271,6 +342,7 @@ function tick() {
   const passed = secondsPassed();
   addSamples(passed);
   showCounter(passed);
+  if (test.raceSpeed) moveRace(passed);
 }
 function addSamples(passed) {
   for (let second = test.samples.length + 1; second <= passed; second++) {
@@ -278,11 +350,11 @@ function addSamples(passed) {
   }
 }
 function showCounter(passed = 0) {
-  $("counter").textContent = test.quote
+  $("counter").textContent = test.fixed
     ? `${test.at}/${test.words.length} words`
     : Math.ceil(options.time - passed);
-  // The bar fills up for a quote and runs down for a timed test.
-  const part = test.quote ? test.at / test.words.length : 1 - passed / options.time;
+  // The bar fills up for a set text and runs down for a timed test.
+  const part = test.fixed ? test.at / test.words.length : 1 - passed / options.time;
   $("bar").style.transform = `scaleX(${part})`;
 }
 
@@ -290,9 +362,9 @@ function showCounter(passed = 0) {
 function finish() {
   clearInterval(ticker);
   finishedAt = performance.now();
-  const seconds = test.quote ? Math.max(secondsPassed(), 0.1) : options.time;
+  const seconds = test.fixed ? Math.max(secondsPassed(), 0.1) : options.time;
   addSamples(seconds);
-  if (seconds > test.samples.length) {  // a quote can end between two seconds
+  if (seconds > test.samples.length) {  // a set text can end between two seconds
     const last = test.samples.length + 1;
     test.samples.push({ second: seconds, wpm: speedAfter(seconds), wrong: test.wrongBySecond[last] ?? 0 });
   }
@@ -302,19 +374,18 @@ function finish() {
   // Round down, so 100% always means no mistakes.
   const accuracy = allKeys ? Math.floor(test.rightKeys / allKeys * 100) : 0;
 
-  const isBest = options.mode !== "practice" && wpm > (best[bestName()] ?? 0);
-  if (isBest) { best[bestName()] = wpm; save("best", best); }
+  const isBest = hasBest() && wpm > (best[typeName()] ?? 0);
+  if (isBest) { best[typeName()] = wpm; save("best", best); }
+  if (wpm > 0) addToHistory(typeName(), wpm, accuracy);
   rememberMissedKeys();
 
   document.body.classList.remove("typing");
-  $("test").hidden = true;
-  $("results").hidden = false;
+  showPart("results");
   $("wpm").textContent = wpm;
   $("accuracy").textContent = accuracy + "%";
   $("new-best").hidden = !isBest;
-  $("kind").textContent = test.quote
-    ? `Quote from ${test.quote.from}`
-    : `${options.time} seconds, ${options.mode === "practice" ? "practice round (not counted as a best score)" : "common words"}`;
+  $("kind").textContent = test.quote ? `Quote from ${test.quote.from}`
+    : typeLabel(typeName()) + (hasBest() ? "" : " (not counted as a best score)");
 
   const keys = topKeys(test.missed);
   $("missed").replaceChildren(keys.length ? "Most missed keys:" : "No missed letters. Well done!");
@@ -324,21 +395,36 @@ function finish() {
     $("missed").append(letter, " ");
   }
   $("practise").hidden = !keys.length;
-  showMissedKeys();
 
   showOptions();
-  lastResult = test.samples;
-  $("numbers").replaceChildren(...lastResult.map((sample) => {
+  lastResult = { wpm, accuracy, kind: typeLabel(typeName()), samples: test.samples };
+  $("numbers").replaceChildren(...test.samples.map((sample) => {
     const row = document.createElement("tr");
     for (const value of [Number(sample.second.toFixed(1)), Math.round(sample.wpm), sample.wrong]) {
       row.insertCell().textContent = value;
     }
     return row;
   }));
-  drawGraph();
+  drawResultGraph();
   // Move focus away from the box. This also closes a phone keyboard.
   $("results-title").focus({ preventScroll: true });
   window.scrollTo(0, 0);
+}
+function drawResultGraph() {
+  const { samples } = lastResult;
+  const end = samples[samples.length - 1].second;
+  const gap = [1, 2, 5, 10, 15, 30, 60, 300, 1200].find((size) => end / size <= 6) ?? 7200;
+  const ticks = [];
+  for (let second = gap; second <= end; second += gap) ticks.push({ x: second, text: second + "s" });
+  drawGraph($("graph"), {
+    from: 0, ticks,
+    label: "Graph of your speed during the test. The same numbers are in the table below.",
+    points: samples.map((sample) => ({
+      x: sample.second, y: sample.wpm, wrong: sample.wrong,
+      tip: `${Number(sample.second.toFixed(1))}s: ${Math.round(sample.wpm)} WPM` +
+        (sample.wrong ? `, ${sample.wrong} wrong` : ""),
+    })),
+  });
 }
 // Old mistakes slowly count for less, so practice follows how you type now.
 function rememberMissedKeys() {
@@ -351,136 +437,7 @@ function rememberMissedKeys() {
   save("missed", missedEver);
 }
 
-// ---------- 8. The graph ----------
-function svg(name, attributes, text) {
-  const element = document.createElementNS("http://www.w3.org/2000/svg", name);
-  for (const [key, value] of Object.entries(attributes)) element.setAttribute(key, value);
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
-function drawGraph() {
-  const holder = $("graph");
-  const width = holder.clientWidth;
-  const height = holder.clientHeight;
-  const samples = lastResult;
-  if (!samples || !width) return;
-  const edge = { left: 34, right: 12, top: 12, bottom: 24 };
-  const lastSecond = samples[samples.length - 1].second;
-  const highest = Math.max(10, ...samples.map((sample) => sample.wpm));
-  const step = [5, 10, 20, 25, 50, 100, 200, 500, 1000].find((size) => highest / size <= 4) ?? 5000;
-  const top = Math.ceil(highest / step) * step;
-  const x = (second) => edge.left + second / lastSecond * (width - edge.left - edge.right);
-  const y = (wpm) => height - edge.bottom - wpm / top * (height - edge.top - edge.bottom);
-
-  const picture = svg("svg", { viewBox: `0 0 ${width} ${height}`, role: "img",
-    "aria-label": "Graph of your speed during the test. The same numbers are in the table below." });
-  for (let value = 0; value <= top; value += step) {
-    picture.append(
-      svg("line", { class: "grid", x1: edge.left, x2: width - edge.right, y1: y(value), y2: y(value) }),
-      svg("text", { x: edge.left - 8, y: y(value) + 4, "text-anchor": "end" }, value));
-  }
-  const gap = [1, 2, 5, 10, 15, 30, 60, 300, 1200].find((size) => lastSecond / size <= 6) ?? 7200;
-  for (let second = gap; second <= lastSecond; second += gap) {
-    picture.append(svg("text", { x: x(second), y: height - 5, "text-anchor": "middle" }, second + "s"));
-  }
-  picture.append(svg("polyline", { class: "speed",
-    points: samples.map((sample) => `${x(sample.second)},${y(sample.wpm)}`).join(" ") }));
-  const end = samples[samples.length - 1];
-  if (!end.wrong) picture.append(svg("circle", { class: "dot", cx: x(end.second), cy: y(end.wpm), r: 5 }));
-  for (const className of ["cross-back", "cross"]) {
-    for (const sample of samples.filter((item) => item.wrong)) {
-      const cx = x(sample.second), cy = y(sample.wpm), r = 4;
-      picture.append(svg("path", { class: className,
-        d: `M${cx - r} ${cy - r}L${cx + r} ${cy + r}M${cx + r} ${cy - r}L${cx - r} ${cy + r}` }));
-    }
-  }
-  const guide = svg("line", { class: "guide", y1: edge.top, y2: height - edge.bottom, visibility: "hidden" });
-  picture.append(guide);
-  const tip = document.createElement("div");
-  tip.className = "tip";
-  tip.hidden = true;
-  holder.replaceChildren(picture, tip);
-
-  // Point at the graph, or touch it, to read one second.
-  holder.onpointermove = holder.onpointerdown = (event) => {
-    const mouse = event.clientX - holder.getBoundingClientRect().left;
-    const near = samples.reduce((a, b) =>
-      Math.abs(x(b.second) - mouse) < Math.abs(x(a.second) - mouse) ? b : a);
-    const place = x(near.second);
-    guide.setAttribute("x1", place);
-    guide.setAttribute("x2", place);
-    guide.setAttribute("visibility", "visible");
-    tip.textContent = `${Number(near.second.toFixed(1))}s: ${Math.round(near.wpm)} WPM` +
-      (near.wrong ? `, ${near.wrong} wrong` : "");
-    tip.hidden = false;
-    const tipLeft = place + 10 + tip.offsetWidth > width ? place - 10 - tip.offsetWidth : place + 10;
-    tip.style.left = Math.max(0, tipLeft) + "px";
-  };
-  holder.onpointerleave = () => {
-    guide.setAttribute("visibility", "hidden");
-    tip.hidden = true;
-  };
-}
-
-// ---------- 9. The keyboard picture ----------
-const KEY_ROWS = ["qwertyuiop", "asdfghjkl;'", "zxcvbnm,./", " "];
-const SAME_KEY = { ":": ";", '"': "'", "?": "/", "<": ",", ">": "." }; // typed with Shift
-
-// Draws a keyboard and returns its keys, like { q: element, w: element }.
-function buildKeyboard(holder, rows) {
-  const keys = {};
-  for (const letters of rows) {
-    const row = document.createElement("div");
-    for (const letter of letters) {
-      const key = document.createElement("span");
-      key.textContent = letter;
-      if (letter === " ") key.className = "space";
-      keys[letter] = key;
-      row.append(key);
-    }
-    holder.append(row);
-  }
-  return keys;
-}
-const liveKeys = buildKeyboard($("keyboard"), KEY_ROWS);
-const missedKeys = buildKeyboard($("missed-keyboard"), KEY_ROWS.slice(0, 3)); // no space bar
-
-// Light a key for a moment. The CSS then lets the colour fade slowly.
-function lightKey(typed, isRight) {
-  const key = liveKeys[SAME_KEY[typed] ?? typed.toLowerCase()];
-  if (!key) return;
-  key.classList.remove("hit", "miss");
-  key.classList.add(isRight ? "hit" : "miss");
-  clearTimeout(key.timer);
-  key.timer = setTimeout(() => key.classList.remove("hit", "miss"), 90);
-}
-// On the results page, missed keys are redder the more you missed them.
-function showMissedKeys() {
-  const most = Math.max(...Object.values(test.missed), 1);
-  for (const [letter, key] of Object.entries(missedKeys)) {
-    const count = test.missed[letter] ?? 0;
-    key.classList.toggle("missed-key", count > 0);
-    key.style.setProperty("--heat", 10 + 35 * count / most + "%");
-    key.textContent = letter;
-    if (count) {
-      const number = document.createElement("small");
-      number.textContent = count;
-      key.append(number);
-    }
-  }
-}
-function showKeyboard(show) {
-  $("keyboard").hidden = !show;
-  $("show-keyboard").setAttribute("aria-pressed", show);
-}
-$("show-keyboard").addEventListener("click", (event) => {
-  const show = $("keyboard").hidden;
-  showKeyboard(show);
-  save("keyboard", show);
-  if (event.detail > 0 && !$("test").hidden) box.focus();
-});
-
-// ---------- 10. Buttons, keys and small messages ----------
+// ---------- 8. Buttons, keys and small messages ----------
 function showOptions() {
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", button.dataset.mode === options.mode);
@@ -488,18 +445,31 @@ function showOptions() {
   for (const button of document.querySelectorAll("[data-time]")) {
     button.setAttribute("aria-pressed", Number(button.dataset.time) === options.time);
   }
-  $("times").hidden = options.mode === "quotes";
-  const score = best[bestName()];
-  $("best").textContent = options.mode === "practice" ? "" : `Best: ${score ? score + " WPM" : "none yet"}`;
-  $("notice").textContent = options.mode === "practice" && !$("test").hidden
-    ? "Practising: " + practiceKeys.join("  ") : "";
+  for (const button of document.querySelectorAll("[data-extra]")) {
+    button.setAttribute("aria-pressed", options[button.dataset.extra]);
+  }
+  for (const button of document.querySelectorAll("[data-language]")) {
+    button.setAttribute("aria-pressed", button.dataset.language === options.language);
+  }
+  $("times").hidden = !["words", "practice"].includes(options.mode);
+  $("extras").hidden = options.mode !== "words";
+  $("languages").hidden = options.mode !== "code";
+  const score = best[typeName()];
+  $("best").textContent = !hasBest() ? "" : `Best: ${score ? score + " WPM" : "none yet"}`;
+  let notice = "";
+  if (!$("test").hidden) {
+    if (options.mode === "practice") notice = "Practising: " + practiceKeys.join("  ");
+    if (test.raceSpeed) notice = `Race the pale block: your best, ${test.raceSpeed} WPM`;
+  }
+  $("notice").textContent = notice;
 }
 function showHint() {
   const away = document.activeElement !== box;
   document.body.classList.toggle("away", away);
-  const touch = matchMedia("(hover: none) and (pointer: coarse)").matches;
-  if (touch) $("hint").textContent = away ? "Tap the words to type" : "The clock starts with your first letter";
-  else $("hint").textContent = away ? "Click the words, or just start typing" : "Start typing. Shift + Tab goes to the options.";
+  if (isTouch()) $("hint").textContent = away ? "Tap the words to type" : "The clock starts with your first letter";
+  else $("hint").textContent = away ? "Click the words, or just start typing" : options.mode === "code"
+    ? "Press Enter or Space at the end of a line. Spaces at the start are done for you."
+    : "Start typing. Shift + Tab goes to the options.";
 }
 function restart() {
   newTest();
@@ -514,12 +484,34 @@ function changeOptions(change, event) {
     }
     practiceKeys = keys;
   }
+  if (change.mode === "own") { openOwnText(); return; }
   Object.assign(options, change);
   save("options", options);
   newTest();
   // After a mouse click, go straight back to typing.
   // Keyboard users stay on the button, and phones wait for a tap.
   if (event.detail > 0 && matchMedia("(pointer: fine)").matches) box.focus();
+}
+// Leave the typing test safely before opening another page or window.
+function stopTest() {
+  if (!$("test").hidden && test.startedAt !== null) newTest();
+}
+function openProgress() {
+  stopTest();
+  showPart("progress");
+  $("notice").textContent = "";
+  showProgress();
+  $("progress-title").focus({ preventScroll: true });
+  window.scrollTo(0, 0);
+}
+function openOwnText() {
+  stopTest();
+  $("own-text").value = ownText;
+  $("own-note").textContent = "";
+  $("own").showModal();
+}
+function backToTyping() {
+  if (!$("test").hidden && !isTouch()) box.focus();
 }
 function setTheme(name) {
   document.documentElement.dataset.theme = name;
@@ -533,6 +525,48 @@ for (const button of document.querySelectorAll("[data-mode]")) {
 for (const button of document.querySelectorAll("[data-time]")) {
   button.addEventListener("click", (event) => changeOptions({ time: Number(button.dataset.time) }, event));
 }
+for (const button of document.querySelectorAll("[data-extra]")) {
+  const name = button.dataset.extra;
+  button.addEventListener("click", (event) => changeOptions({ [name]: !options[name] }, event));
+}
+for (const button of document.querySelectorAll("[data-language]")) {
+  button.addEventListener("click", (event) => changeOptions({ language: button.dataset.language }, event));
+}
+$("open-progress").addEventListener("click", openProgress);
+$("back").addEventListener("click", restart);
+$("picture").addEventListener("click", () => savePicture(lastResult));
+$("picture").textContent = isTouch() ? "Share picture" : "Save picture";
+
+$("open-settings").addEventListener("click", () => { stopTest(); $("settings").showModal(); });
+$("settings").addEventListener("close", backToTyping);
+$("own").addEventListener("close", backToTyping);
+$("sound").checked = soundOn;
+$("sound").addEventListener("change", () => {
+  soundOn = $("sound").checked;
+  save("sound", soundOn);
+  if (soundOn) playKey(true);           // let the person hear it
+});
+$("race").checked = raceOn;
+$("race").addEventListener("change", () => {
+  raceOn = $("race").checked;
+  save("race", raceOn);
+  if (!$("test").hidden) newTest();
+});
+$("cancel-own").addEventListener("click", () => $("own").close());
+$("use-own").addEventListener("click", () => {
+  const text = cleanText($("own-text").value);
+  if (!text) {
+    $("own-note").textContent = "Please add some text in English letters first.";
+    return;
+  }
+  ownText = text;
+  save("own-text", ownText);
+  options.mode = "own";
+  save("options", options);
+  newTest();
+  $("own").close();
+  backToTyping();
+});
 $("restart").addEventListener("mousedown", (event) => event.preventDefault()); // keeps a phone keyboard open
 $("restart").addEventListener("click", restart);
 $("again").addEventListener("click", restart);
@@ -555,6 +589,7 @@ box.addEventListener("click", () => box.setSelectionRange(box.value.length, box.
 for (const name of ["paste", "drop"]) box.addEventListener(name, (event) => event.preventDefault());
 
 document.addEventListener("keydown", (event) => {
+  if (document.querySelector("dialog[open]")) return;   // the window handles its own keys
   const onButton = event.target.closest?.("button, select, summary");
   if (event.key === "Escape" && !event.target.closest?.("select")) {
     event.preventDefault();
@@ -562,6 +597,10 @@ document.addEventListener("keydown", (event) => {
   } else if (event.key === "Tab" && !event.shiftKey && event.target === box) {
     event.preventDefault();
     restart();
+  } else if (event.target === box && event.key === "Enter" && test.code) {
+    event.preventDefault();             // Enter works like Space at the end of a line
+    box.value += " ";
+    onType();
   } else if (event.target === box && /^(Arrow|Home|End|Page)/.test(event.key)) {
     event.preventDefault();
   } else if (event.key === " " && !onButton && $("test").hidden && performance.now() - finishedAt < 1000) {
@@ -572,11 +611,12 @@ document.addEventListener("keydown", (event) => {
   }
 });
 window.addEventListener("resize", () => {
-  if ($("test").hidden) drawGraph(); else moveCaret();
+  if (!$("test").hidden) moveCaret();
+  else if (!$("results").hidden) drawResultGraph();
+  else showProgress();
 });
 
 $("theme").value = document.documentElement.dataset.theme;
 setTheme($("theme").value);
-showKeyboard(load("keyboard", true) !== false);
 newTest();
 box.focus({ preventScroll: true });

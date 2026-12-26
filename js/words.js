@@ -1,4 +1,4 @@
-// The words and quotes used in the tests. Add your own here.
+// The words, quotes and code used in the tests. Add your own here.
 
 const WORDS = `
 the of and to in is you that it he was for on are as with his they at be this
@@ -51,3 +51,64 @@ const QUOTES = [
   { text: "If I have seen further, it is by standing on the shoulders of giants.", from: "Isaac Newton, letter in 1675 (modern spelling)" },
   { text: "Our life is frittered away by detail.", from: "Henry David Thoreau, Walden" }
 ];
+
+// Short pieces of code. Each one is typed line by line.
+const CODE = {
+  c: [
+String.raw`#include <stdio.h>
+int main(void) {
+    printf("Hello, world!\n");
+    return 0;
+}`,
+String.raw`int sum = 0;
+for (int i = 1; i <= 10; i++) {
+    sum += i;
+}`,
+String.raw`int max(int a, int b) {
+    return a > b ? a : b;
+}`,
+String.raw`void swap(int *a, int *b) {
+    int temp = *a;
+    *a = *b;
+    *b = temp;
+}`,
+String.raw`int factorial(int n) {
+    if (n <= 1) return 1;
+    return n * factorial(n - 1);
+}`,
+String.raw`struct Student {
+    char name[50];
+    int roll;
+    float gpa;
+};`,
+String.raw`while (left <= right) {
+    int mid = left + (right - left) / 2;
+    if (a[mid] == key) return mid;
+    if (a[mid] < key) left = mid + 1;
+    else right = mid - 1;
+}`
+  ],
+  python: [
+String.raw`for i in range(1, 11):
+    print(i * i)`,
+String.raw`def is_even(number):
+    return number % 2 == 0`,
+String.raw`names = ["Rina", "Karim", "Tom"]
+for name in names:
+    print(f"Hello, {name}!")`,
+String.raw`def factorial(n):
+    if n <= 1:
+        return 1
+    return n * factorial(n - 1)`,
+String.raw`try:
+    age = int(input("Your age: "))
+except ValueError:
+    print("Please type a number.")`,
+String.raw`squares = [x * x for x in range(10)]
+total = sum(squares)
+print(total)`,
+String.raw`with open("notes.txt") as file:
+    for line in file:
+        print(line.strip())`
+  ]
+};
