@@ -1,0 +1,189 @@
+/* ---------- Themes: change colours here ---------- */
+:root {
+  --page: #0e1a2b;      /* background */
+  --panel: #16263b;     /* buttons and boxes */
+  --text: #b4c0cf;      /* normal text */
+  --waiting: #8292a8;   /* letters not typed yet */
+  --right: #eef4fa;     /* letters typed right */
+  --wrong: #ff8080;     /* letters typed wrong */
+  --main: #2ec4b6;      /* teal */
+  --on-main: #06201e;   /* text on top of teal */
+  --line: #2a3d56;      /* thin lines */
+  color-scheme: dark;
+}
+[data-theme="paper"] {
+  --page: #f4f7f7; --panel: #e3ebeb; --text: #3f5157; --waiting: #617178;
+  --right: #10242a; --wrong: #b8232f; --main: #0b746c; --on-main: #ffffff;
+  --line: #c3d0d1;
+  color-scheme: light;
+}
+[data-theme="ember"] {
+  --page: #221814; --panel: #33251f; --text: #d6c3b6; --waiting: #a18b7e;
+  --right: #fff3ea; --wrong: #ff7f8e; --main: #f0a04b; --on-main: #2a1705;
+  --line: #4b382f;
+}
+[data-theme="contrast"] {
+  --page: #000000; --panel: #1c1c1c; --text: #ffffff; --waiting: #b8b8b8;
+  --right: #ffffff; --wrong: #ff8a8a; --main: #ffe14d; --on-main: #000000;
+  --line: #7a7a7a;
+}
+
+/* ---------- Page ---------- */
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body {
+  margin: 0 auto;
+  max-width: 62rem;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: 1.25rem 1.5rem;
+  display: flex;
+  flex-direction: column;
+  background: var(--page);
+  color: var(--text);
+  font: 1rem/1.5 "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+}
+html { background: var(--page); -webkit-text-size-adjust: 100%; }
+p, h1, h2, dl, dd, figure { margin: 0; }
+
+button, select {
+  font: inherit;
+  color: var(--text);
+  background: transparent;
+  border: 0;
+  border-radius: .5rem;
+  min-height: 2.75rem;
+  padding: .4rem .9rem;
+  cursor: pointer;
+}
+button:hover { color: var(--right); }
+:focus-visible { outline: 2px solid var(--main); outline-offset: 2px; }
+kbd {
+  font: inherit;
+  font-size: .8em;
+  margin-left: .35rem;
+  padding: .1rem .4rem;
+  border: 1px solid currentColor;
+  border-radius: .3rem;
+}
+
+/* ---------- Top bar ---------- */
+.top { display: flex; align-items: center; gap: 1.5rem; }
+.logo { font-size: 1.4rem; font-weight: 650; color: var(--right); margin-right: auto; }
+.logo span { color: var(--main); }
+.best { font-variant-numeric: tabular-nums; }
+.theme select { background: var(--panel); margin-left: .4rem; }
+.theme option { background: var(--panel); color: var(--right); }
+
+/* Everything with "fades" goes quiet while you type. */
+.fades { transition: opacity .25s; }
+.typing .fades:not(:focus-within) { opacity: .1; pointer-events: none; }
+.typing .restart:not(:focus-visible) { opacity: .5; }
+
+/* ---------- Options ---------- */
+main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 1.5rem 0 4rem; }
+.options { display: flex; flex-wrap: wrap; justify-content: center; gap: .75rem; }
+.group { display: flex; background: var(--panel); border-radius: .75rem; padding: .25rem; }
+.group button[aria-pressed="true"] { background: var(--main); color: var(--on-main); font-weight: 600; }
+.notice { min-height: 1.5rem; margin: .75rem 0; text-align: center; }
+
+/* ---------- Typing area ---------- */
+.counter { font-size: 1.75rem; font-weight: 600; color: var(--main); font-variant-numeric: tabular-nums; }
+.typing-area { position: relative; border-radius: .5rem; }
+.typing-area:focus-within { outline: 0; }
+.words {
+  --row: 1.7em;
+  height: calc(var(--row) * 3);
+  overflow: hidden;
+  font-size: 1.85rem;
+  line-height: var(--row);
+  color: var(--waiting);
+}
+.lines { position: relative; transition: transform .15s; }
+.word { display: inline-block; margin-right: .15em; }
+.ok { color: var(--right); }
+.bad { color: var(--wrong); text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .2em; }
+.skipped { text-decoration: underline dotted var(--wrong) 2px; text-underline-offset: .2em; }
+
+/* The typing mark, and a pale copy that follows a moment later. */
+.caret {
+  position: absolute; top: 0; left: -1px;
+  width: 3px; height: 1.25em; margin-top: .22em;
+  border-radius: 2px;
+  background: var(--main);
+  transition: transform .06s linear;
+}
+.caret.trail { opacity: .35; transition: transform .3s ease-out; }
+
+#box {
+  position: absolute; inset: 0;
+  width: 100%; height: 100%;
+  margin: 0; padding: 0; border: 0;
+  opacity: 0;
+  font-size: 16px;      /* smaller makes iPhones zoom in */
+  cursor: text;
+}
+.away .words { opacity: .55; }
+.hint { min-height: 1.5rem; margin-top: 1rem; text-align: center; }
+#test { position: relative; }
+.restart { display: block; margin: .5rem auto 0; }
+
+/* ---------- Results ---------- */
+#results { width: 100%; max-width: 46rem; margin: 0 auto; }
+#results h2 { font-size: 1.25rem; color: var(--right); outline: 0; }
+.scores { display: flex; gap: 3rem; margin-top: .75rem; }
+.scores dt { font-size: .95rem; }
+.scores dd { font-size: 3.25rem; line-height: 1.1; font-weight: 650; color: var(--right); font-variant-numeric: tabular-nums; }
+.new-best { align-self: flex-end; padding-bottom: .5rem; color: var(--main); font-weight: 600; }
+figure { margin-top: 1rem; }
+figcaption { display: flex; flex-wrap: wrap; gap: .25rem 1.5rem; font-size: .9rem; margin-bottom: .5rem; }
+.key-line { display: inline-block; width: 1.25rem; height: 2px; background: var(--main); vertical-align: middle; margin-right: .5rem; }
+.key-wrong { font-style: normal; font-weight: 700; color: var(--wrong); margin-right: .4rem; }
+.graph { position: relative; height: 10.5rem; }
+.graph svg { display: block; width: 100%; height: 100%; }
+.graph text { fill: var(--text); font-size: 12px; }
+.graph .grid { stroke: var(--line); }
+.graph .speed { fill: none; stroke: var(--main); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.graph .dot { fill: var(--main); stroke: var(--page); stroke-width: 2; }
+.graph .cross-back { stroke: var(--page); stroke-width: 6; stroke-linecap: round; }
+.graph .cross { stroke: var(--wrong); stroke-width: 2.5; stroke-linecap: round; }
+.graph .guide { stroke: var(--text); stroke-dasharray: 3 3; }
+.tip {
+  position: absolute; top: 0;
+  padding: .3rem .6rem;
+  background: var(--panel); color: var(--right);
+  border: 1px solid var(--line); border-radius: .4rem;
+  font-size: .85rem; white-space: nowrap; pointer-events: none;
+}
+summary { cursor: pointer; padding: .6rem 0; font-size: .9rem; }
+table { border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+th, td { text-align: right; padding: .25rem 1.25rem .25rem 0; border-bottom: 1px solid var(--line); }
+.missed { margin-top: .75rem; }
+.missed b { color: var(--right); font-size: 1.15rem; margin-left: .75rem; }
+.actions { display: flex; flex-wrap: wrap; gap: .75rem; margin-top: 1.25rem; }
+.actions button { background: var(--panel); }
+.actions .main-button { background: var(--main); color: var(--on-main); font-weight: 600; }
+
+/* ---------- Phones ---------- */
+@media (max-width: 40rem) {
+  body { padding: .6rem 1rem; }
+  .top { gap: .75rem; flex-wrap: wrap; row-gap: 0; }
+  .best { font-size: .9rem; }
+  .theme { font-size: 0; }              /* hide the word, keep the menu */
+  .theme select { font-size: 1rem; max-width: 7rem; margin: 0; }
+  /* Start near the top, so the keyboard does not cover the words. */
+  main { justify-content: flex-start; padding: .6rem 0 2rem; }
+  .options { gap: .4rem; }
+  .notice { margin: .3rem 0; }
+  .notice:empty { min-height: 0; margin: 0; }
+  .words { font-size: 1.5rem; --row: 1.6em; }
+  .counter { font-size: 1.4rem; line-height: 2.75rem; }
+  .restart { position: absolute; top: 0; right: 0; margin: 0; }  /* above the keyboard */
+  .hint { margin-top: .4rem; }
+  .scores { gap: 1.75rem; }
+  .scores dd { font-size: 2.75rem; }
+}
+/* A phone with its keyboard open: hide the title bar to leave room for the words. */
+@media (max-width: 40rem) and (max-height: 27rem) { .top { display: none; } }
+@media (hover: none) and (pointer: coarse) { kbd { display: none; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }

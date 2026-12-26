@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="lagoon">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, interactive-widget=resizes-content">
+  <title>TypeLag - typing speed test</title>
+  <meta name="description" content="A calm, free typing speed test. See your speed, your accuracy and the keys you miss most.">
+  <meta name="theme-color" content="#0e1a2b">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230e1a2b'/%3E%3Crect x='19' y='7' width='4' height='18' rx='2' fill='%232ec4b6'/%3E%3Crect x='10' y='7' width='4' height='18' rx='2' fill='%232ec4b6' opacity='.35'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // Set the saved theme early, so the page does not flash the wrong colours.
+    try {
+      const saved = localStorage.getItem("typelag.theme");
+      if (["lagoon", "paper", "ember", "contrast"].includes(saved)) {
+        document.documentElement.dataset.theme = saved;
+      }
+    } catch (error) { /* storage is blocked: keep the normal theme */ }
+  </script>
+</head>
+<body>
+  <header class="top fades">
+    <h1 class="logo">Type<span>Lag</span></h1>
+    <p id="best" class="best"></p>
+    <label class="theme">Theme
+      <select id="theme">
+        <option value="lagoon">Lagoon</option>
+        <option value="paper">Paper</option>
+        <option value="ember">Ember</option>
+        <option value="contrast">High contrast</option>
+      </select>
+    </label>
+  </header>
+
+  <main>
+    <div class="options fades">
+      <div class="group" role="group" aria-label="What to type">
+        <button type="button" data-mode="words">words</button>
+        <button type="button" data-mode="quotes">quotes</button>
+        <button type="button" data-mode="practice">practice</button>
+      </div>
+      <div class="group" id="times" role="group" aria-label="Test length in seconds">
+        <button type="button" data-time="15">15</button>
+        <button type="button" data-time="30">30</button>
+        <button type="button" data-time="60">60</button>
+      </div>
+    </div>
+
+    <p id="notice" class="notice" role="status"></p>
+
+    <section id="test" aria-label="Typing test">
+      <p id="counter" class="counter"></p>
+      <div class="typing-area">
+        <div id="words" class="words">
+          <div id="lines" class="lines"></div>
+        </div>
+        <!-- The real text box. It sits on top of the words but you cannot see it.
+             A real box is what makes a phone keyboard open. -->
+        <input id="box" type="text" aria-label="Type the words shown here"
+               autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+      </div>
+      <p id="hint" class="hint fades"></p>
+      <button type="button" id="restart" class="restart">Restart <kbd>Tab</kbd></button>
+    </section>
+
+    <section id="results" hidden>
+      <h2 id="results-title" tabindex="-1">Your result</h2>
+      <p id="kind"></p>
+      <dl class="scores">
+        <div><dt>WPM</dt><dd id="wpm"></dd></div>
+        <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
+        <div id="new-best" class="new-best" hidden><dt>New best!</dt></div>
+      </dl>
+
+      <figure>
+        <figcaption>
+          <span><i class="key-line"></i>Average speed so far (WPM)</span>
+          <span><i class="key-wrong">&times;</i>Wrong key</span>
+        </figcaption>
+        <div id="graph" class="graph"></div>
+        <details>
+          <summary>See the numbers</summary>
+          <table>
+            <thead><tr><th>Second</th><th>WPM</th><th>Wrong keys</th></tr></thead>
+            <tbody id="numbers"></tbody>
+          </table>
+        </details>
+      </figure>
+
+      <p id="missed" class="missed"></p>
+      <div class="actions">
+        <button type="button" id="again" class="main-button">Try again <kbd>Esc</kbd></button>
+        <button type="button" id="practise">Practise these keys</button>
+      </div>
+    </section>
+  </main>
+
+  <script src="js/words.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
