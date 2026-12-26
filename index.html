@@ -20,8 +20,9 @@
 </head>
 <body>
   <header class="top fades">
-    <h1 class="logo">Type<span>Lag</span></h1>
+    <h1 class="logo"><i></i><i></i>Type<span>Lag</span></h1>
     <p id="best" class="best"></p>
+    <button type="button" id="show-keyboard" class="show-keyboard">Keyboard</button>
     <label class="theme">Theme
       <select id="theme">
         <option value="lagoon">Lagoon</option>
@@ -50,6 +51,7 @@
 
     <section id="test" aria-label="Typing test">
       <p id="counter" class="counter"></p>
+      <div class="bar"><div id="bar"></div></div>
       <div class="typing-area">
         <div id="words" class="words">
           <div id="lines" class="lines"></div>
@@ -59,6 +61,7 @@
         <input id="box" type="text" aria-label="Type the words shown here"
                autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
       </div>
+      <div id="keyboard" class="keyboard live" aria-hidden="true"></div>
       <p id="hint" class="hint fades"></p>
       <button type="button" id="restart" class="restart">Restart <kbd>Tab</kbd></button>
     </section>
@@ -66,31 +69,36 @@
     <section id="results" hidden>
       <h2 id="results-title" tabindex="-1">Your result</h2>
       <p id="kind"></p>
-      <dl class="scores">
-        <div><dt>WPM</dt><dd id="wpm"></dd></div>
-        <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
-        <div id="new-best" class="new-best" hidden><dt>New best!</dt></div>
-      </dl>
-
-      <figure>
-        <figcaption>
-          <span><i class="key-line"></i>Average speed so far (WPM)</span>
-          <span><i class="key-wrong">&times;</i>Wrong key</span>
-        </figcaption>
-        <div id="graph" class="graph"></div>
-        <details>
-          <summary>See the numbers</summary>
-          <table>
-            <thead><tr><th>Second</th><th>WPM</th><th>Wrong keys</th></tr></thead>
-            <tbody id="numbers"></tbody>
-          </table>
-        </details>
-      </figure>
-
-      <p id="missed" class="missed"></p>
-      <div class="actions">
-        <button type="button" id="again" class="main-button">Try again <kbd>Esc</kbd></button>
-        <button type="button" id="practise">Practise these keys</button>
+      <div class="result-top">
+        <dl class="scores">
+          <div class="big"><dt>WPM</dt><dd id="wpm"></dd></div>
+          <div><dt>Accuracy</dt><dd id="accuracy"></dd></div>
+          <div id="new-best" class="new-best" hidden><dt>New best!</dt></div>
+        </dl>
+        <figure>
+          <figcaption>
+            <span><i class="key-line"></i>Average speed so far (WPM)</span>
+            <span><i class="key-wrong">&times;</i>Wrong key</span>
+          </figcaption>
+          <div id="graph" class="graph"></div>
+          <details>
+            <summary>See the numbers</summary>
+            <table>
+              <thead><tr><th>Second</th><th>WPM</th><th>Wrong keys</th></tr></thead>
+              <tbody id="numbers"></tbody>
+            </table>
+          </details>
+        </figure>
+      </div>
+      <div class="result-bottom">
+        <div id="missed-keyboard" class="keyboard" aria-hidden="true"></div>
+        <div>
+          <p id="missed" class="missed"></p>
+          <div class="actions">
+            <button type="button" id="again" class="main-button">Try again <kbd>Esc</kbd></button>
+            <button type="button" id="practise">Practise these keys</button>
+          </div>
+        </div>
       </div>
     </section>
   </main>

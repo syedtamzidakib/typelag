@@ -1,6 +1,7 @@
 // TypeLag: the typing test.
 // The parts: 1 page pieces, 2 saving, 3 making a test, 4 drawing words,
-// 5 typing, 6 the clock, 7 results, 8 the graph, 9 buttons and keys.
+// 5 typing, 6 the clock, 7 results, 8 the graph, 9 the keyboard picture,
+// 10 buttons and keys.
 "use strict";
 
 // ---------- 1. Page pieces and settings ----------
@@ -145,6 +146,7 @@ function drawWord(index) {
     else if (left) letter.className = "skipped";
     letters.push(letter);
   }
+  test.wordElements[index].classList.toggle("now", index === test.at);
   test.wordElements[index].replaceChildren(...letters);
 }
 function moveCaret() {
@@ -201,6 +203,7 @@ function typeLetter(key) {
   if (test.startedAt === null) start();
   test.typed[test.at] += key;
   countKey(key === word[place], word[place]);
+  lightKey(key, key === word[place]);
   // A quote ends with the last letter of its last word.
   if (test.quote && test.at === test.words.length - 1 && place + 1 >= word.length) finish();
 }
@@ -210,6 +213,7 @@ function nextWord() {
   if (typed === "") return;             // ignore a space before any letter
   // Space is the right key once the whole word is there, even if a letter in it is wrong.
   countKey(typed.length >= word.length, word[typed.length]);
+  lightKey(" ", typed.length >= word.length);
   if (test.at === test.words.length - 1) { finish(); return; }
   test.at++;
   test.typed[test.at] = "";
@@ -277,6 +281,9 @@ function showCounter(passed = 0) {
   $("counter").textContent = test.quote
     ? `${test.at}/${test.words.length} words`
     : Math.ceil(options.time - passed);
+  // The bar fills up for a quote and runs down for a timed test.
+  const part = test.quote ? test.at / test.words.length : 1 - passed / options.time;
+  $("bar").style.transform = `scaleX(${part})`;
 }
 
 // ---------- 7. Results ----------
@@ -317,6 +324,7 @@ function finish() {
     $("missed").append(letter, " ");
   }
   $("practise").hidden = !keys.length;
+  showMissedKeys();
 
   showOptions();
   lastResult = test.samples;
@@ -414,7 +422,65 @@ function drawGraph() {
   };
 }
 
-// ---------- 9. Buttons, keys and small messages ----------
+// ---------- 9. The keyboard picture ----------
+const KEY_ROWS = ["qwertyuiop", "asdfghjkl;'", "zxcvbnm,./", " "];
+const SAME_KEY = { ":": ";", '"': "'", "?": "/", "<": ",", ">": "." }; // typed with Shift
+
+// Draws a keyboard and returns its keys, like { q: element, w: element }.
+function buildKeyboard(holder, rows) {
+  const keys = {};
+  for (const letters of rows) {
+    const row = document.createElement("div");
+    for (const letter of letters) {
+      const key = document.createElement("span");
+      key.textContent = letter;
+      if (letter === " ") key.className = "space";
+      keys[letter] = key;
+      row.append(key);
+    }
+    holder.append(row);
+  }
+  return keys;
+}
+const liveKeys = buildKeyboard($("keyboard"), KEY_ROWS);
+const missedKeys = buildKeyboard($("missed-keyboard"), KEY_ROWS.slice(0, 3)); // no space bar
+
+// Light a key for a moment. The CSS then lets the colour fade slowly.
+function lightKey(typed, isRight) {
+  const key = liveKeys[SAME_KEY[typed] ?? typed.toLowerCase()];
+  if (!key) return;
+  key.classList.remove("hit", "miss");
+  key.classList.add(isRight ? "hit" : "miss");
+  clearTimeout(key.timer);
+  key.timer = setTimeout(() => key.classList.remove("hit", "miss"), 90);
+}
+// On the results page, missed keys are redder the more you missed them.
+function showMissedKeys() {
+  const most = Math.max(...Object.values(test.missed), 1);
+  for (const [letter, key] of Object.entries(missedKeys)) {
+    const count = test.missed[letter] ?? 0;
+    key.classList.toggle("missed-key", count > 0);
+    key.style.setProperty("--heat", 10 + 35 * count / most + "%");
+    key.textContent = letter;
+    if (count) {
+      const number = document.createElement("small");
+      number.textContent = count;
+      key.append(number);
+    }
+  }
+}
+function showKeyboard(show) {
+  $("keyboard").hidden = !show;
+  $("show-keyboard").setAttribute("aria-pressed", show);
+}
+$("show-keyboard").addEventListener("click", (event) => {
+  const show = $("keyboard").hidden;
+  showKeyboard(show);
+  save("keyboard", show);
+  if (event.detail > 0 && !$("test").hidden) box.focus();
+});
+
+// ---------- 10. Buttons, keys and small messages ----------
 function showOptions() {
   for (const button of document.querySelectorAll("[data-mode]")) {
     button.setAttribute("aria-pressed", button.dataset.mode === options.mode);
@@ -511,5 +577,6 @@ window.addEventListener("resize", () => {
 
 $("theme").value = document.documentElement.dataset.theme;
 setTheme($("theme").value);
+showKeyboard(load("keyboard", true) !== false);
 newTest();
 box.focus({ preventScroll: true });

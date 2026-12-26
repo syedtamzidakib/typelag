@@ -9,6 +9,7 @@ A calm typing speed test that runs in your browser. No login, no adverts, nothin
 - Letters change colour as you type. Wrong letters also get an underline
 - Shows your speed (WPM), your accuracy and a graph
 - Finds the keys you miss most and gives you a practice round for them
+- Shows a small keyboard that lights up as you type (you can hide it), and marks your missed keys on it after a test
 - Four themes: Lagoon, Paper, Ember and High contrast
 - Works with a computer keyboard or a phone keyboard
 
