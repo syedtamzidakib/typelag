@@ -15,6 +15,7 @@ const KEYS_TO_PRACTISE = 5;
 
 let test = null;          // everything about the test on screen now
 let ticker = null;        // the clock
+let capsOn = false;       // is Caps Lock on?
 let lastResult = null;    // kept so the graph can be redrawn on resize
 let finishedAt = -Infinity;
 
@@ -334,7 +335,7 @@ function timeIsUp() {
 function start() {
   test.startedAt = performance.now();
   document.body.classList.add("typing");
-  $("notice").textContent = "";
+  showNotice();
   ticker = setInterval(tick, 100);
 }
 function tick() {
@@ -456,12 +457,32 @@ function showOptions() {
   $("languages").hidden = options.mode !== "code";
   const score = best[typeName()];
   $("best").textContent = !hasBest() ? "" : `Best: ${score ? score + " WPM" : "none yet"}`;
+  showNotice();
+}
+function showNotice() {
   let notice = "";
   if (!$("test").hidden) {
-    if (options.mode === "practice") notice = "Practising: " + practiceKeys.join("  ");
-    if (test.raceSpeed) notice = `Race the pale block: your best, ${test.raceSpeed} WPM`;
+    if (capsOn) notice = "Caps Lock is on. TypeLag ignores it, so keep typing.";
+    else if (test.startedAt !== null) notice = "";
+    else if (test.raceSpeed) notice = `Race the pale block: your best, ${test.raceSpeed} WPM`;
+    else if (options.mode === "practice") notice = "Practising: " + practiceKeys.join("  ");
   }
   $("notice").textContent = notice;
+}
+// Caps Lock is easy to press by mistake, so it should not cause wrong letters.
+// Shift still makes capitals. Returns true if it typed the letter itself.
+function typeWithoutCaps(event) {
+  if (!capsOn || !/^\p{L}$/u.test(event.key) || event.ctrlKey || event.altKey || event.metaKey) return false;
+  event.preventDefault();
+  box.value += event.shiftKey ? event.key.toUpperCase() : event.key.toLowerCase();
+  onType();
+  return true;
+}
+function checkCaps(event) {
+  const isOn = event.getModifierState?.("CapsLock") ?? false;
+  if (isOn === capsOn) return;
+  capsOn = isOn;
+  showNotice();
 }
 function showHint() {
   const away = document.activeElement !== box;
@@ -588,6 +609,7 @@ box.addEventListener("blur", showHint);
 box.addEventListener("click", () => box.setSelectionRange(box.value.length, box.value.length));
 for (const name of ["paste", "drop"]) box.addEventListener(name, (event) => event.preventDefault());
 
+for (const name of ["keydown", "keyup", "mousedown"]) document.addEventListener(name, checkCaps);
 document.addEventListener("keydown", (event) => {
   if (document.querySelector("dialog[open]")) return;   // the window handles its own keys
   const onButton = event.target.closest?.("button, select, summary");
@@ -608,6 +630,9 @@ document.addEventListener("keydown", (event) => {
   } else if (event.key.length === 1 && event.key !== " " && !event.ctrlKey && !event.metaKey &&
              !event.altKey && event.target !== box && !event.target.closest?.("select") && !$("test").hidden) {
     box.focus();                        // start typing from anywhere
+    typeWithoutCaps(event);
+  } else if (event.target === box) {
+    typeWithoutCaps(event);
   }
 });
 window.addEventListener("resize", () => {

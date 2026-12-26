@@ -2,6 +2,8 @@
 
 A calm typing speed test that runs in your browser. No login, no adverts, nothing to install.
 
+**Try it here: https://syedtamzidakib.github.io/typelag/**
+
 ## What it does
 
 - Tests of 15, 30 or 60 seconds with common English words
@@ -17,6 +19,7 @@ A calm typing speed test that runs in your browser. No login, no adverts, nothin
 - Soft key sounds (off until you turn them on)
 - Finds the keys you miss most and gives you a practice round for them
 - Four themes: Lagoon, Paper, Ember and High contrast
+- Ignores Caps Lock, so pressing it by mistake does not spoil your test
 - Works with a computer keyboard or a phone keyboard
 
 ## Open it on your computer
