@@ -1,8 +1,23 @@
+<p align="center"><a href="https://syedtamzidakib.github.io/typelag/"><img src=".github/readme/cover.png" alt="TypeLag: a calm typing test where you race your own best" width="100%"></a></p>
+
+<p align="center">
+<a href="https://syedtamzidakib.github.io/typelag/"><img src="https://img.shields.io/badge/Start%20typing-0f766e?style=flat-square" alt="Start typing"></a>
+<img src="https://img.shields.io/badge/HTML-30363d?style=flat-square&logo=html5&logoColor=white" alt="HTML">
+<img src="https://img.shields.io/badge/CSS-30363d?style=flat-square&logo=css&logoColor=white" alt="CSS">
+<img src="https://img.shields.io/badge/JavaScript-30363d?style=flat-square&logo=javascript&logoColor=white" alt="JavaScript">
+</p>
+
 # TypeLag
 
 A calm typing speed test that runs in your browser. No login, no adverts, nothing to install.
 
 **Try it here: https://syedtamzidakib.github.io/typelag/**
+
+| While you type | Your result |
+|---|---|
+| ![A test in progress, with one wrong letter in red and a pale block racing along](.github/readme/test.png) | ![Speed, accuracy and a graph after a test](.github/readme/result.png) |
+| **Your progress** | **Paper theme** |
+| ![Progress page with example scores for two weeks](.github/readme/progress.png) | ![The same test page in the light Paper theme](.github/readme/paper.png) |
 
 ## What it does
 
